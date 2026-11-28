@@ -55,6 +55,17 @@ display: inline-block;
 background-color: #edbc68;
 }
 
+.buorg-buttons button {
+border: 0;
+font: inherit;
+}
+
+#buorgig:empty, #buorgul:empty, #buorgpermanent:empty {
+min-width: 1.4em;
+min-height: 1.4em;
+vertical-align: middle;
+}
+
 .buorg-icon {
 width: 22px;
 height: 16px;
@@ -114,7 +125,7 @@ border: 1px solid #a29330;
 display: block;
 }
 
-.buorg-corner .buorg-buttons a {
+.buorg-corner .buorg-buttons a, .buorg-corner .buorg-buttons button {
 margin: 4px 2px;
 }
 
@@ -127,8 +138,12 @@ direction: rtl;
 unicode-bidi: embed;
 }
 
-.buorg-fadeout {
-transition: visibility 0s 8.5s, opacity 8s ease-out 0.5s;
+.buorg-confirmation {
+pointer-events: none;
+}
+
+.buorg-confirmation > :not(.buorg-pad) {
+display: none;
 }
 
 .buorg-test {

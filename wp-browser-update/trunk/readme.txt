@@ -25,6 +25,10 @@ WP BrowserUpdate bundles browser-update.org detection logic for WordPress. After
 
 The settings page is available under **Settings > WP BrowserUpdate**. You can define browser versions for every browser key supported by the bundled browser-update.org runtime, choose where the message appears and which element should contain it, enable testing mode, decide whether mobile or unsupported browsers should be notified, customize links, language and message text, and add trusted custom CSS for the notification.
 
+In the text override JSON, `{"text_en":{"msg":"Please update"}}` changes only the English headline. Omitted fields use the bundled translation. To leave a field blank, enter `""` for that field. A blank button label keeps its translated name for screen readers. Older versions filled all seven fields when saving an override. Their empty entries use the bundled translation until you explicitly set them again.
+
+The standard notice offers “Ignore” and, when permitted, “Never show again” alongside the update link. “Ignore” pauses the notice for the configured interval, seven days by default. When permanent hiding is available and the interval exceeds 24 hours, the notice briefly shows the reminder text. “Never show again” sets a cookie for 365 days. Set a permanent-hide URL if you want that action to open a page.
+
 Browser version fields accept major versions such as `115` and positive dotted versions such as `137.0.3912.63`. Dotted versions are passed exactly to the bundled runtime instead of being reduced to their major version; exact comparison depends on the bundled browser-update.org logic and the browser key used by that runtime. A value of `0` uses the default bundled outdated-browser detection. Negative whole numbers are passed to the bundled runtime as relative offsets from the current bundled upstream version.
 
 Microsoft Edge and Microsoft Internet Explorer have separate settings now.

@@ -20,11 +20,13 @@ The upstream browser-update.org files include this notice:
 
 `(c)2017, MIT Style License <browser-update.org/LICENSE.txt>`
 
-WP BrowserUpdate does not claim authorship of the browser-update.org runtime. The shipped runtime files are maintained only to make the bundled runtime compatible with stricter CSP setups and to avoid runtime requests to browser-update.org assets.
+WP BrowserUpdate does not claim authorship of the browser-update.org runtime. The shipped adapters keep asset requests local, support stricter CSP setups and render partial notification text overrides.
 
 ## Loaded files
 
 The plugin loads `update.min.js`. That script is configured to require an explicit local `jsshowurl`, which points to `update.show.wpbu.min.js`; the test mode adapter loads `update.test.wpbu.js` from the local runtime `domain`. Notification styles are loaded from `update.show.wpbu.css` through the WordPress stylesheet queue.
+
+The display script and stylesheet share the cache version `WPBU_DISPLAY_ASSET_VERSION`. Bump it when either asset changes. The separate `WPBU_TEXT_OVERRIDES_FORMAT` identifies the format of saved text overrides.
 
 ## Update workflow
 
@@ -36,4 +38,6 @@ The plugin loads `update.min.js`. That script is configured to require an explic
     - keep notification/test styles in `update.show.wpbu.css`, not generated `<style>` blocks
     - keep test mode loading `update.test.wpbu.js`
     - keep the default update link independent from `browser-update.org`
+    - render object-valued text overrides with the notification layout, keep translated accessible names for blank button labels and preserve legacy string templates
+    - offer permanent dismissal in the initial notice when enabled and use the reminder text as confirmation after “Ignore”
 5. Run PHP syntax checks and `node --check` for all shipped JavaScript files.

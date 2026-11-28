@@ -19,6 +19,8 @@ define('WPBU_BROWSER_UPDATE_SHOW_SCRIPT_FILE', 'assets/update.show.wpbu.min.js')
 define('WPBU_BROWSER_UPDATE_TEST_SCRIPT_FILE', 'assets/update.test.wpbu.js');
 define('WPBU_BROWSER_UPDATE_STYLE_FILE', 'assets/update.show.wpbu.css');
 define('WPBU_BROWSER_UPDATE_API_VERSION', 2026.01);
+define('WPBU_DISPLAY_ASSET_VERSION', '3');
+define('WPBU_TEXT_OVERRIDES_FORMAT', 2);
 define('WPBU_OPTIONS_NAME', 'wp_browserupdate_options');
 
 if (version_compare(PHP_VERSION, MIN_PHP_VERSION, '<')) {
@@ -215,6 +217,21 @@ return sanitize_textarea_field(wpbu_scalar_string($value));
 }
 
 function wpbu_sanitize_text_overrides_json($value) {
+return wpbu_normalize_text_overrides($value, false);
+}
+
+function wpbu_has_legacy_text_overrides($text) {
+if (isset($text['overrides_format'])) return $text['overrides_format']<WPBU_TEXT_OVERRIDES_FORMAT;
+// A settings form opened before the upgrade has no format field.
+if (($_POST['option_page'] ?? '')==='wp_browserupdate') return true;
+if (empty($text['overrides_json']) || !doing_filter('sanitize_option_'.WPBU_OPTIONS_NAME)) return false;
+
+// An Options API caller may resave the old JSON while changing another setting.
+$stored = get_option(WPBU_OPTIONS_NAME);
+return !isset($stored['text']['overrides_format']) && ($stored['text']['overrides_json'] ?? null)===$text['overrides_json'];
+}
+
+function wpbu_normalize_text_overrides($value, $legacy_overrides) {
 $value = trim(wpbu_scalar_string($value));
 if ($value==='') return '';
 
@@ -225,12 +242,26 @@ if (!is_array($decoded)) return '';
 
 $allowed = '/^text(?:_(?:in_)?[a-z]{2}(?:-[a-z0-9]{2,3})?|_for_[a-z0-9_]+(?:_in_[a-z]{2}(?:-[a-z0-9]{2,3})?)?)$/';
 $output = array();
+$fields = wpbu_text_fields();
 
 foreach ($decoded as $key => $text) {
 if (!is_string($key) || !preg_match($allowed, $key)) continue;
 
-
+if (!is_array($text)) {
 $output[$key] = wpbu_sanitize_text_value($text);
+continue;
+}
+
+// Older saves added empty strings for all missing fields in every override object.
+$padded = $legacy_overrides && !array_diff($fields, array_keys($text));
+$override = array();
+foreach ($fields as $field) {
+$raw = $text[$field] ?? null;
+if (!is_scalar($raw)) continue;
+$clean = wpbu_sanitize_text_value($raw);
+if ($clean!=='' || (!$padded && $raw==='')) $override[$field] = $clean;
+}
+if ($override) $output[$key] = $override;
 }
 
 return empty($output) ? '' : wp_json_encode($output, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -279,7 +310,8 @@ $output['links'][$key] = wpbu_sanitize_url_setting($value['links'][$key] ?? '');
 
 $output['language']['l'] = wpbu_sanitize_language_setting($value['language']['l'] ?? '');
 $output['text']['default'] = wpbu_sanitize_text_value($value['text']['default'] ?? array());
-$output['text']['overrides_json'] = wpbu_sanitize_text_overrides_json($value['text']['overrides_json'] ?? '');
+$output['text']['overrides_json'] = wpbu_normalize_text_overrides($value['text']['overrides_json'] ?? '', wpbu_has_legacy_text_overrides($value['text'] ?? array()));
+$output['text']['overrides_format'] = WPBU_TEXT_OVERRIDES_FORMAT;
 
 $output['custom_css'] = wpbu_sanitize_custom_css($value['custom_css'] ?? '');
 
@@ -293,6 +325,8 @@ if (!is_array($options)) {
 $options = wpbu_migrate_legacy_options();
 update_option(WPBU_OPTIONS_NAME, $options);
 }
+
+if (is_array($options['text'] ?? null) && !isset($options['text']['overrides_format'])) $options['text']['overrides_format'] = 1;
 
 return wpbu_sanitize_options($options);
 }
@@ -318,7 +352,7 @@ return $config;
 }
 
 function wpbu_runtime_config() {
-return array('jsshowurl' => plugins_url(WPBU_BROWSER_UPDATE_SHOW_SCRIPT_FILE, __FILE__), 'domain' => untrailingslashit(dirname(plugins_url(WPBU_BROWSER_UPDATE_TEST_SCRIPT_FILE, __FILE__))), 'api' => WPBU_BROWSER_UPDATE_API_VERSION);
+return array('jsshowurl' => add_query_arg('ver', WPBU_DISPLAY_ASSET_VERSION, plugins_url(WPBU_BROWSER_UPDATE_SHOW_SCRIPT_FILE, __FILE__)), 'domain' => untrailingslashit(dirname(plugins_url(WPBU_BROWSER_UPDATE_TEST_SCRIPT_FILE, __FILE__))), 'api' => WPBU_BROWSER_UPDATE_API_VERSION);
 }
 
 function wpbu_get_buoop_config() {
@@ -340,7 +374,7 @@ return $config;
 }
 
 function wpbu_enqueue_browserupdate() {
-wp_enqueue_style('wp-browser-update-browserupdate', plugins_url(WPBU_BROWSER_UPDATE_STYLE_FILE, __FILE__), array(), WPBU_BROWSER_UPDATE_API_VERSION);
+wp_enqueue_style('wp-browser-update-browserupdate', plugins_url(WPBU_BROWSER_UPDATE_STYLE_FILE, __FILE__), array(), WPBU_DISPLAY_ASSET_VERSION);
 if (wpbu_get_custom_css()!=='') wp_enqueue_style('wp-browser-update-custom', add_query_arg('action', 'wpbu_custom_css', admin_url('admin-ajax.php')), array('wp-browser-update-browserupdate'), WPBU_BROWSER_UPDATE_API_VERSION);
 wp_enqueue_script('wp-browser-update-config', add_query_arg('action', 'wpbu_config_js', admin_url('admin-ajax.php')), array(), WPBU_BROWSER_UPDATE_API_VERSION, true);
 wp_enqueue_script('wp-browser-update-browserupdate', plugins_url(WPBU_BROWSER_UPDATE_SCRIPT_FILE, __FILE__), array('wp-browser-update-config'), WPBU_BROWSER_UPDATE_API_VERSION, true);
@@ -540,6 +574,7 @@ echo '<input type="text" class="large-text" id="wpbu_text_'.esc_attr($key).'" na
 
 function wpbu_render_text_overrides_field() {
 $options = wpbu_admin_options();
+echo '<input type="hidden" name="'.esc_attr(WPBU_OPTIONS_NAME).'[text][overrides_format]" value="'.esc_attr((string) WPBU_TEXT_OVERRIDES_FORMAT).'" />';
 echo '<textarea class="large-text code" rows="8" id="wpbu_text_overrides" name="'.esc_attr(WPBU_OPTIONS_NAME).'[text][overrides_json]">'.esc_textarea($options['text']['overrides_json']).'</textarea>';
 }
 
