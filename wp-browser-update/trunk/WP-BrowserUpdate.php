@@ -3,10 +3,11 @@
 Plugin Name: WP BrowserUpdate
 Plugin URI: https://wpbu.steinbrecher.co/
 Description: This plugin notifies website visitors to update their outdated browser in a non-intrusive way. Visit <a href="https://browserupdate.org/" title="browserupdate.org" target="_blank" rel="noopener noreferrer">browserupdate.org</a> for more information…
-Version: 6.0.2
+Version: 6.0.3
 Author: Marco Steinbrecher
 Author URI: https://profiles.wordpress.org/macsteini
 Requires at least: 6.0
+Requires PHP: 7.4
 License: GPLv3 or later
 License URI: http://gnu.org/licenses/gpl
 */
@@ -19,6 +20,7 @@ define('WPBU_BROWSER_UPDATE_SHOW_SCRIPT_FILE', 'assets/update.show.wpbu.min.js')
 define('WPBU_BROWSER_UPDATE_TEST_SCRIPT_FILE', 'assets/update.test.wpbu.js');
 define('WPBU_BROWSER_UPDATE_STYLE_FILE', 'assets/update.show.wpbu.css');
 define('WPBU_BROWSER_UPDATE_API_VERSION', 2026.01);
+define('WPBU_DETECTOR_ASSET_VERSION', '6.0.3');
 define('WPBU_DISPLAY_ASSET_VERSION', '3');
 define('WPBU_TEXT_OVERRIDES_FORMAT', 2);
 define('WPBU_OPTIONS_NAME', 'wp_browserupdate_options');
@@ -222,13 +224,24 @@ return wpbu_normalize_text_overrides($value, false);
 
 function wpbu_has_legacy_text_overrides($text) {
 if (isset($text['overrides_format'])) return $text['overrides_format']<WPBU_TEXT_OVERRIDES_FORMAT;
-// A settings form opened before the upgrade has no format field.
-if (($_POST['option_page'] ?? '')==='wp_browserupdate') return true;
 if (empty($text['overrides_json']) || !doing_filter('sanitize_option_'.WPBU_OPTIONS_NAME)) return false;
 
 // An Options API caller may resave the old JSON while changing another setting.
 $stored = get_option(WPBU_OPTIONS_NAME);
 return !isset($stored['text']['overrides_format']) && ($stored['text']['overrides_json'] ?? null)===$text['overrides_json'];
+}
+
+function wpbu_mark_legacy_text_format($options) {
+if (is_array($options) && is_array($options['text'] ?? null) && !isset($options['text']['overrides_format'])) $options['text']['overrides_format'] = 1;
+
+return $options;
+}
+
+function wpbu_prepare_settings_form_save($action, $result) {
+// Core has checked the settings capability and this form's nonce before updating its options.
+if ($result && $action==='wp_browserupdate-options' && did_action('load-options.php')) {
+add_filter('sanitize_option_'.WPBU_OPTIONS_NAME, 'wpbu_mark_legacy_text_format', 9);
+}
 }
 
 function wpbu_normalize_text_overrides($value, $legacy_overrides) {
@@ -326,9 +339,7 @@ $options = wpbu_migrate_legacy_options();
 update_option(WPBU_OPTIONS_NAME, $options);
 }
 
-if (is_array($options['text'] ?? null) && !isset($options['text']['overrides_format'])) $options['text']['overrides_format'] = 1;
-
-return wpbu_sanitize_options($options);
+return wpbu_sanitize_options(wpbu_mark_legacy_text_format($options));
 }
 
 function wpbu_build_text_config($text_options) {
@@ -377,7 +388,7 @@ function wpbu_enqueue_browserupdate() {
 wp_enqueue_style('wp-browser-update-browserupdate', plugins_url(WPBU_BROWSER_UPDATE_STYLE_FILE, __FILE__), array(), WPBU_DISPLAY_ASSET_VERSION);
 if (wpbu_get_custom_css()!=='') wp_enqueue_style('wp-browser-update-custom', add_query_arg('action', 'wpbu_custom_css', admin_url('admin-ajax.php')), array('wp-browser-update-browserupdate'), WPBU_BROWSER_UPDATE_API_VERSION);
 wp_enqueue_script('wp-browser-update-config', add_query_arg('action', 'wpbu_config_js', admin_url('admin-ajax.php')), array(), WPBU_BROWSER_UPDATE_API_VERSION, true);
-wp_enqueue_script('wp-browser-update-browserupdate', plugins_url(WPBU_BROWSER_UPDATE_SCRIPT_FILE, __FILE__), array('wp-browser-update-config'), WPBU_BROWSER_UPDATE_API_VERSION, true);
+wp_enqueue_script('wp-browser-update-browserupdate', plugins_url(WPBU_BROWSER_UPDATE_SCRIPT_FILE, __FILE__), array('wp-browser-update-config'), WPBU_DETECTOR_ASSET_VERSION, true);
 }
 
 function wpbu_render_config_js() {
@@ -626,4 +637,5 @@ add_action('wp_ajax_nopriv_wpbu_config_js', 'wpbu_render_config_js');
 add_action('wp_ajax_wpbu_custom_css', 'wpbu_render_custom_css');
 add_action('wp_ajax_nopriv_wpbu_custom_css', 'wpbu_render_custom_css');
 add_action('admin_init', 'wpbu_register_settings');
+add_action('check_admin_referer', 'wpbu_prepare_settings_form_save', 10, 2);
 add_action('admin_menu', 'wpbu_admin');

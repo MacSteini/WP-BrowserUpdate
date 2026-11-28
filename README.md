@@ -108,10 +108,11 @@ The repository also carries Codex-local validation tooling outside the product p
 
 [`wp-browser-update/trunk/readme.txt`](wp-browser-update/trunk/readme.txt "WordPress.org readme") maintains the WordPress.org changelog.
 
-Current release: **6.0.2**.
+Current release: **6.0.3**.
 
 Recent highlights:
 
+- 6.0.3 applies site-specific browser minimums above the bundled versions, preserves backslashes in custom CSS and notice text, and offers “Never show again” directly in the notice.
 - 6.0.2 adds WordPress 7.2 compatibility metadata and improves translation support for admin messages.
 - 6.0.1 corrects the original plugin source strings to en-US so WordPress.org translations can provide locale-specific variants.
 - 6.0.0 introduces the structured settings model and bundles the visitor-facing browser-update.org runtime for CSP-friendly local loading.

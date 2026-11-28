@@ -5,7 +5,7 @@ Tested up to: 7.2
 Compatible up to: 7.2
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 6.0.2
+Stable tag: 6.0.3
 License: GPLv3 or later
 License URI: https://gnu.org/licenses/gpl
 
@@ -29,7 +29,7 @@ In the text override JSON, `{"text_en":{"msg":"Please update"}}` changes only th
 
 The standard notice offers “Ignore” and, when permitted, “Never show again” alongside the update link. “Ignore” pauses the notice for the configured interval, seven days by default. When permanent hiding is available and the interval exceeds 24 hours, the notice briefly shows the reminder text. “Never show again” sets a cookie for 365 days. Set a permanent-hide URL if you want that action to open a page.
 
-Browser version fields accept major versions such as `115` and positive dotted versions such as `137.0.3912.63`. Dotted versions are passed exactly to the bundled runtime instead of being reduced to their major version; exact comparison depends on the bundled browser-update.org logic and the browser key used by that runtime. A value of `0` uses the default bundled outdated-browser detection. Negative whole numbers are passed to the bundled runtime as relative offsets from the current bundled upstream version.
+You can set a minimum browser version such as `115` or `137.0.3912.63`. A visitor whose detected version falls below that minimum can see the notice even if the bundled version list considers their browser current. Dotted minimums use the version details available to the detector. A value of `0` uses the default bundled outdated-browser detection. Negative whole numbers are passed to the bundled runtime as relative offsets from the current bundled upstream version.
 
 Microsoft Edge and Microsoft Internet Explorer have separate settings now.
 
@@ -84,6 +84,13 @@ If you have already downloaded the ZIP file, you can install it via the WordPres
 5. Once the installation is complete, click **Activate Plugin** to enable it.
 
 == Changelog ==
+= 6.0.3 =
+* Positive minimum browser versions, including dotted versions, now apply even when the bundled list considers the visitor’s browser current.
+* Saving settings preserves backslashes in custom CSS, notice text and JSON text overrides.
+* Partial language and browser overrides inherit omitted fields from the bundled translation. An explicit `""` leaves a field blank. Blank button labels keep their translated names for screen readers.
+* Visitors can select “Never show again” directly in the standard notice to hide it for 365 days. “Ignore” pauses the notice for the configured interval.
+* The WordPress plugin header now declares the existing PHP 7.4 requirement.
+
 = 6.0.2 =
 * Tested with WordPress 7.2 RC3 and PHP 8.6.
 * Improved translation support for browser version descriptions, the custom CSS help link, and the PHP version notice.

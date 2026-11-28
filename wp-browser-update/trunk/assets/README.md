@@ -26,7 +26,7 @@ WP BrowserUpdate does not claim authorship of the browser-update.org runtime. Th
 
 The plugin loads `update.min.js`. That script is configured to require an explicit local `jsshowurl`, which points to `update.show.wpbu.min.js`; the test mode adapter loads `update.test.wpbu.js` from the local runtime `domain`. Notification styles are loaded from `update.show.wpbu.css` through the WordPress stylesheet queue.
 
-The display script and stylesheet share the cache version `WPBU_DISPLAY_ASSET_VERSION`. Bump it when either asset changes. The separate `WPBU_TEXT_OVERRIDES_FORMAT` identifies the format of saved text overrides.
+The detector uses `WPBU_DETECTOR_ASSET_VERSION` for its cache version. Bump it when `update.min.js` changes. The display script and stylesheet share `WPBU_DISPLAY_ASSET_VERSION`. Bump that version when either display asset changes. `WPBU_TEXT_OVERRIDES_FORMAT` identifies the format of saved text overrides.
 
 ## Update workflow
 
@@ -35,6 +35,7 @@ The display script and stylesheet share the cache version `WPBU_DISPLAY_ASSET_VE
 3. Compare upstream changes against the shipped files.
 4. Reapply the WP BrowserUpdate changes deliberately:
     - keep the runtime loader local-only; no fallback to `browser-update.org` scripts
+    - apply an explicit positive minimum, including a dotted version, when the detected browser falls below it even if the bundled version list considers the browser current
     - keep notification/test styles in `update.show.wpbu.css`, not generated `<style>` blocks
     - keep test mode loading `update.test.wpbu.js`
     - keep the default update link independent from `browser-update.org`
