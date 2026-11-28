@@ -192,8 +192,13 @@ $value = trim(sanitize_text_field(wpbu_unslash_scalar($value)));
 return strlen($value) <= 255 ? $value : '';
 }
 
+// The Settings API already unslashes form input. Stored options and decoded JSON also contain literal text.
+function wpbu_scalar_string($value) {
+return is_scalar($value) ? (string) $value : '';
+}
+
 function wpbu_sanitize_custom_css($css) {
-$css = sanitize_textarea_field(wpbu_unslash_scalar($css));
+$css = sanitize_textarea_field(wpbu_scalar_string($css));
 
 return trim(wp_strip_all_tags($css));
 }
@@ -201,16 +206,16 @@ return trim(wp_strip_all_tags($css));
 function wpbu_sanitize_text_value($value) {
 if (is_array($value)) {
 $output = array();
-foreach (wpbu_text_fields() as $field) $output[$field] = sanitize_textarea_field(wpbu_unslash_scalar($value[$field] ?? ''));
+foreach (wpbu_text_fields() as $field) $output[$field] = sanitize_textarea_field(wpbu_scalar_string($value[$field] ?? ''));
 
 return $output;
 }
 
-return sanitize_textarea_field(wpbu_unslash_scalar($value));
+return sanitize_textarea_field(wpbu_scalar_string($value));
 }
 
 function wpbu_sanitize_text_overrides_json($value) {
-$value = trim(wpbu_unslash_scalar($value));
+$value = trim(wpbu_scalar_string($value));
 if ($value==='') return '';
 
 
