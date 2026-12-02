@@ -57,12 +57,13 @@ foreach (wpbu_browser_configs() as $config) {
 ob_start();
 wpbu_administration();
 $page = ob_get_clean();
+$hint_label = esc_html__('– Current version:', 'wp-browser-update');
 expect_hint_result(strpos($page, 'id="wpbu_required_s" value="17.4.1"') !== false, 'Saved threshold missing on reload');
 expect_hint_result(strpos($page, 'type="submit"') !== false, 'Settings form did not finish rendering');
 if (!$has_dom) {
-    expect_hint_result($requests === 0 && strpos($page, 'Current version:') === false, 'DOM-less lookup fetched or displayed a hint');
+    expect_hint_result($requests === 0 && strpos($page, $hint_label) === false, 'DOM-less lookup fetched or displayed a hint');
 } else {
-    expect_hint_result(strpos($page, 'Current version: 19.2') !== false, 'Parsed hint missing');
+    expect_hint_result(strpos($page, $hint_label.' 19.2') !== false, 'Parsed hint missing');
     $before = $requests;
     expect_hint_result(wpbu_getversion_cached($url, $xpath, $regex) === '19.2' && $requests === $before, 'Cache was bypassed');
     foreach (array(new WP_Error('offline'), array('response' => array('code' => 503), 'body' => '<a>Safari 99.1</a>')) as $response) {
