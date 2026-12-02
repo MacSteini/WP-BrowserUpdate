@@ -21,7 +21,7 @@ define('WPBU_BROWSER_UPDATE_TEST_SCRIPT_FILE', 'assets/update.test.wpbu.js');
 define('WPBU_BROWSER_UPDATE_STYLE_FILE', 'assets/update.show.wpbu.css');
 define('WPBU_BROWSER_UPDATE_API_VERSION', 2026.01);
 define('WPBU_DETECTOR_ASSET_VERSION', '6.0.3');
-define('WPBU_DISPLAY_ASSET_VERSION', '3');
+define('WPBU_DISPLAY_ASSET_VERSION', '4');
 define('WPBU_TEXT_OVERRIDES_FORMAT', 2);
 define('WPBU_OPTIONS_NAME', 'wp_browserupdate_options');
 
