@@ -27,9 +27,13 @@ The settings page is available under **Settings > WP BrowserUpdate**. You can de
 
 In the text override JSON, `{"text_en":{"msg":"Please update"}}` changes only the English headline. Omitted fields use the bundled translation. To leave a field blank, enter `""` for that field. A blank button label keeps its translated name for screen readers. Older versions filled all seven fields when saving an override. Their empty entries use the bundled translation until you explicitly set them again.
 
-The standard notice offers “Ignore” and, when permitted, “Never show again” alongside the update link. “Ignore” pauses the notice for the configured interval, seven days by default. When permanent hiding is available and the interval exceeds 24 hours, the notice briefly shows the reminder text. “Never show again” sets a cookie for 365 days. Set a permanent-hide URL if you want that action to open a page.
+On the standard notice, “Ignore” pauses reminders for the explicit-close interval (seven days by default). When permanent hiding is available and the interval exceeds 24 hours, the notice briefly shows the reminder text. Select **Hide ignore button** or set the explicit-close interval to zero to remove “Ignore”.
+
+“Never show again” sets a cookie for 365 days and can open a permanent-hide URL. To remove both dismissal controls, also select **Disable permanent hide option**. This applies when upgrading a site that already hides “Ignore”.
 
 You can set a minimum browser version such as `115` or `137.0.3912.63`. A visitor whose detected version falls below that minimum can see the notice even if the bundled version list considers their browser current. Dotted minimums use the version details available to the detector. A value of `0` uses the default bundled outdated-browser detection. Negative whole numbers are passed to the bundled runtime as relative offsets from the current bundled upstream version.
+
+The settings page shows a current-version hint when one is available. You can enter and save your own thresholds even if your server lacks the PHP DOM extension or the version source is unavailable.
 
 Microsoft Edge and Microsoft Internet Explorer have separate settings now.
 
@@ -84,6 +88,10 @@ If you have already downloaded the ZIP file, you can install it via the WordPres
 5. Once the installation is complete, click **Activate Plugin** to enable it.
 
 == Changelog ==
+= Unreleased =
+* The standard notice keeps “Never show again” available when “Ignore” is hidden. Select **Disable permanent hide option** to turn off permanent dismissal.
+* Browser thresholds remain editable when PHP DOM or remote version information is unavailable.
+
 = 6.0.3 =
 * Positive minimum browser versions, including dotted versions, now apply even when the bundled list considers the visitor’s browser current.
 * Saving settings preserves backslashes in custom CSS, notice text and JSON text overrides.

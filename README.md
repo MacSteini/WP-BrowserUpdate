@@ -5,7 +5,7 @@
 ![Static Badge](https://img.shields.io/badge/WordPress_>=-v6.0-blue)
 ![Static Badge](https://img.shields.io/badge/WordPress_Tested_Up_To-v7.2-blue)
 ![Static Badge](https://img.shields.io/badge/WordPress_Compatible_Up_To-v7.2-blue)
-[![Licence: GPL3](https://img.shields.io/badge/License-GPL3-green)](https://gnu.org/licenses/gpl)
+[![Licence: GPL3](https://img.shields.io/badge/License-GPL3-green)](LICENSE)
 
 WP BrowserUpdate is a WordPress plugin that shows a clear update notice when a visitor uses a browser older than the versions a site owner wants to support.
 
@@ -102,7 +102,15 @@ php -l wp-browser-update/trunk/uninstall.php
 node --check wp-browser-update/trunk/assets/update.test.wpbu.js
 ```
 
-The repository also carries Codex-local validation tooling outside the product package. Those local agent paths are not part of the published WordPress plugin.
+Run the regression tests from a disposable checkout. For the settings tests, use a disposable WordPress database, leave the plugin inactive, and define `WPBU_DISPOSABLE_TEST_SITE` as `true` in its `wp-config.php`. Run the save step first, then use PHP interpreters with and without the DOM extension against the same installation.
+
+```sh
+php tests/version-hints.php /path/to/wordpress save
+php tests/version-hints.php /path/to/wordpress dom
+/path/to/php-without-dom tests/version-hints.php /path/to/wordpress no-dom
+```
+
+For the visitor notice tests, make `playwright-core` available to Node in the test checkout and set `CHROME_PATH` to the matching Chrome executable. Run `node tests/dismissal.cjs` to check keyboard actions, dismissal cookies and local assets under a Content Security Policy.
 
 ## Changelog
 
