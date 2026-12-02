@@ -101,13 +101,16 @@ return is_string($body) ? $body : '';
 }
 
 function wpbu_getversion($url, $xpathQuery, $regex = '/\d+(\.\d+)+/') {
+if (!class_exists('DOMDocument') || !class_exists('DOMXPath')) return '';
+
 $html = wpbu_fetchurl($url);
 if (!$html) return '';
 
-libxml_use_internal_errors(true);
+$previous_errors = libxml_use_internal_errors(true);
 $dom = new DOMDocument();
 $loaded = $dom->loadHTML($html, LIBXML_NONET);
 libxml_clear_errors();
+libxml_use_internal_errors($previous_errors);
 
 if (!$loaded) return '';
 
@@ -118,10 +121,9 @@ $nodes = $xpath->query($xpathQuery);
 if ($nodes!==false && $nodes->length>0) {
 $text = $nodes->item(0)->textContent;
 if (preg_match($regex, $text, $match)) return trim($match[0]);
-return 'Version number not found.';
 }
 
-return 'Stable release not found.';
+return '';
 }
 
 function wpbu_getversion_cached($url, $xpath, $regex = '/\d+(\.\d+)+/', $hours = 6) {
@@ -130,7 +132,11 @@ $hours = max(1, min(168, $hours));
 $key = 'wpbu_'.md5($url.$xpath.$regex);
 $version = get_transient($key);
 
-if ($version!==false) return $version;
+if ($version!==false) {
+// Older versions also cached these lookup failures as text.
+if (!is_string($version) || in_array($version, array('Version number not found.', 'Stable release not found.'), true)) return '';
+return $version;
+}
 
 $version = wpbu_getversion($url, $xpath, $regex);
 if (is_string($version) && strlen($version)<255) set_transient($key, $version, $hours * HOUR_IN_SECONDS);
