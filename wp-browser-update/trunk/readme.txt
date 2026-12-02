@@ -5,7 +5,7 @@ Tested up to: 7.2
 Compatible up to: 7.2
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 6.0.3
+Stable tag: 6.0.4
 License: GPLv3 or later
 License URI: https://gnu.org/licenses/gpl
 
@@ -88,7 +88,7 @@ If you have already downloaded the ZIP file, you can install it via the WordPres
 5. Once the installation is complete, click **Activate Plugin** to enable it.
 
 == Changelog ==
-= Unreleased =
+= 6.0.4 =
 * The standard notice keeps “Never show again” available when “Ignore” is hidden. Select **Disable permanent hide option** to turn off permanent dismissal.
 * Browser thresholds remain editable when PHP DOM or remote version information is unavailable.
 

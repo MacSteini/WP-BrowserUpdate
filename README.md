@@ -116,10 +116,11 @@ For the visitor notice tests, make `playwright-core` available to Node in the te
 
 [`wp-browser-update/trunk/readme.txt`](wp-browser-update/trunk/readme.txt "WordPress.org readme") maintains the WordPress.org changelog.
 
-Current release: **6.0.3**.
+Trunk version: **6.0.4**.
 
 Recent highlights:
 
+- 6.0.4 keeps browser thresholds editable when version hints are unavailable. Hiding “Ignore” on the standard notice leaves “Never show again” available unless you also disable permanent hiding.
 - 6.0.3 applies site-specific browser minimums above the bundled versions, preserves backslashes in custom CSS and notice text, and offers “Never show again” directly in the notice.
 - 6.0.2 adds WordPress 7.2 compatibility metadata and improves translation support for admin messages.
 - 6.0.1 corrects the original plugin source strings to en-US so WordPress.org translations can provide locale-specific variants.
