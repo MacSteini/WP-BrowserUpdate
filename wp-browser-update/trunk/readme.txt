@@ -5,7 +5,7 @@ Tested up to: 7.2
 Compatible up to: 7.2
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 6.0.4
+Stable tag: 6.0.5
 License: GPLv3 or later
 License URI: https://gnu.org/licenses/gpl
 
@@ -90,6 +90,11 @@ If you have already downloaded the ZIP file, you can install it via the WordPres
 5. Once the installation is complete, click **Activate Plugin** to enable it.
 
 == Changelog ==
+= 6.0.5 =
+* Invalid browser minimums now keep the previous valid version. If you entered a range in an earlier version, check the saved minimum and enter the single version you intended.
+* Both reminder intervals accept whole hours from 0 to 9999. If an interval is invalid, its previous valid value is kept and the settings page identifies the field.
+* A mistake anywhere in the language or browser text overrides now preserves the previously saved overrides. The settings page identifies unknown keys. Other valid settings in the same submission are saved.
+
 = 6.0.4 =
 * The standard notice keeps “Never show again” available when “Ignore” is hidden. Select **Disable permanent hide option** to turn off permanent dismissal.
 * Browser thresholds remain editable when PHP DOM or remote version information is unavailable.

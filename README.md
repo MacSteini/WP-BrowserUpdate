@@ -59,7 +59,7 @@ The WordPress plugin directory remains the recommended installation and update c
 
 ### Source review from GitHub
 
-Use this repository when you want to inspect the source, compare release snapshots, review the bundled runtime assets, or report issues.
+Use this repository to inspect the source, compare release snapshots and review the bundled runtime assets.
 
 The active development package lives in `wp-browser-update/trunk/`. Released WordPress snapshots live under `wp-browser-update/tags/<version>/`.
 
@@ -105,6 +105,8 @@ node --check wp-browser-update/trunk/assets/update.test.wpbu.js
 Run the regression tests from a disposable checkout. For the settings tests, use a disposable WordPress database, leave the plugin inactive, and define `WPBU_DISPOSABLE_TEST_SITE` as `true` in its `wp-config.php`. Run the save step first, then use PHP interpreters with and without the DOM extension against the same installation.
 
 ```sh
+php tests/browser-thresholds.php /path/to/wordpress
+php tests/settings-validation.php /path/to/wordpress
 php tests/version-hints.php /path/to/wordpress save
 php tests/version-hints.php /path/to/wordpress dom
 /path/to/php-without-dom tests/version-hints.php /path/to/wordpress no-dom
@@ -116,10 +118,11 @@ For the visitor notice tests, make `playwright-core` available to Node in the te
 
 [`wp-browser-update/trunk/readme.txt`](wp-browser-update/trunk/readme.txt "WordPress.org readme") maintains the WordPress.org changelog.
 
-Trunk version: **6.0.4**.
+Trunk version: **6.0.5**.
 
 Recent highlights:
 
+- 6.0.5 preserves the previous valid setting when a browser minimum, reminder interval or text override is invalid. The settings page identifies the error and saves other valid changes.
 - 6.0.4 keeps browser thresholds editable when version hints are unavailable. Hiding “Ignore” on the standard notice leaves “Never show again” available unless you also disable permanent hiding.
 - 6.0.3 applies site-specific browser minimums above the bundled versions, preserves backslashes in custom CSS and notice text, and offers “Never show again” directly in the notice.
 - 6.0.2 adds WordPress 7.2 compatibility metadata and improves translation support for admin messages.

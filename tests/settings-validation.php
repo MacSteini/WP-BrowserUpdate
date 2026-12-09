@@ -59,6 +59,13 @@ $saved = save_settings($valid, array());
 $previous_json = $saved['text']['overrides_json'];
 expect_setting($overrides, json_decode($previous_json, true), 'Valid templates, backslashes or explicit empty text changed');
 
+// Global text has its own settings fields. A bare "text" key makes the whole JSON submission invalid.
+foreach (array('{"text":"Update now"}', '{"text":"Update now","text_de":{"msg":"Changed"}}') as $global_text) {
+    $saved = save_settings(array('text' => array('overrides_json' => $global_text)), array($json_error));
+    expect_setting($previous_json, $saved['text']['overrides_json'], 'Global key replaced the saved language overrides');
+    expect_setting($partial, wpbu_get_buoop_config()['text_de'], 'Rejected JSON changed the visitor text');
+}
+
 $invalid['required'] = array('s' => '120-130', 'e' => '121');
 $saved = save_settings($invalid, array_merge($hours_errors, array($json_error, 'wpbu_required_s')));
 expect_setting($previous_json, $saved['text']['overrides_json'], 'Invalid JSON replaced previous overrides');

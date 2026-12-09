@@ -54,6 +54,8 @@ foreach (wpbu_browser_configs() as $config) {
     }
 }
 
+// The WordPress admin bootstrap normally sets the current plugin page before rendering.
+$GLOBALS['plugin_page'] = 'wp-browserupdate';
 ob_start();
 wpbu_administration();
 $page = ob_get_clean();

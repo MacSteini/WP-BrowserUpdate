@@ -3,7 +3,7 @@
 Plugin Name: WP BrowserUpdate
 Plugin URI: https://wpbu.steinbrecher.co/
 Description: This plugin notifies website visitors to update their outdated browser in a non-intrusive way. Visit <a href="https://browserupdate.org/" title="browserupdate.org" target="_blank" rel="noopener noreferrer">browserupdate.org</a> for more information…
-Version: 6.0.4
+Version: 6.0.5
 Author: Marco Steinbrecher
 Author URI: https://profiles.wordpress.org/macsteini
 Requires at least: 6.0
@@ -300,7 +300,7 @@ if (!is_object($decoded)) return new WP_Error('format', __('Enter a JSON object 
 // Silk and the catch-all browser can receive custom text without a configurable threshold.
 $browsers = implode('|', array_merge(wpbu_browser_keys(), array('silk', 'x')));
 $locale = '[a-z]{2}(?:-[a-z0-9]{2,3})?';
-$allowed = '/\Atext(?:_(?:in_)?'.$locale.'|_for_(?:'.$browsers.')(?:_in_'.$locale.')?)?\z/';
+$allowed = '/\Atext(?:_(?:in_)?'.$locale.'|_for_(?:'.$browsers.')(?:_in_'.$locale.')?)\z/';
 $fields = wpbu_text_fields();
 foreach ($decoded as $key => $text) {
 if (!preg_match($allowed, $key)) return wpbu_unknown_text_key($key);
