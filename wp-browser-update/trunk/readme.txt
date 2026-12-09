@@ -27,6 +27,8 @@ The settings page is available under **Settings > WP BrowserUpdate**. You can de
 
 In the text override JSON, `{"text_en":{"msg":"Please update"}}` changes only the English headline. Omitted fields use the bundled translation. To leave a field blank, enter `""` for that field. A blank button label keeps its translated name for screen readers. Older versions filled all seven fields when saving an override. Their empty entries use the bundled translation until you explicitly set them again.
 
+Set both reminder intervals in whole hours from 0 to 9999. If a browser version or reminder interval is invalid, the settings page identifies the field and keeps its previous valid value. An error anywhere in the text override JSON keeps the previous overrides together. Clear the JSON field or enter `{}` to remove them. Other valid changes are saved.
+
 On the standard notice, “Ignore” pauses reminders for the explicit-close interval (seven days by default). When permanent hiding is available and the interval exceeds 24 hours, the notice briefly shows the reminder text. Select **Hide ignore button** or set the explicit-close interval to zero to remove “Ignore”.
 
 “Never show again” sets a cookie for 365 days and can open a permanent-hide URL. To remove both dismissal controls, also select **Disable permanent hide option**. This applies when upgrading a site that already hides “Ignore”.

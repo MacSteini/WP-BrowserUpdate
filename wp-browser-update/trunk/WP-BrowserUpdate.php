@@ -156,14 +156,16 @@ if (preg_match('/^\d+(?:\.\d+)+$/', $value)) return $value;
 return 0;
 }
 
+function wpbu_parse_version_setting($value) {
+if (!is_string($value) && !is_int($value) && !is_float($value)) return null;
+$value = trim((string) $value, " \t\r\n");
+if ($value==='') return '0';
+
+return preg_match('/\A(?:-?[0-9]+|[0-9]+(?:\.[0-9]+)+)\z/', $value) ? $value : null;
+}
+
 function wpbu_sanitize_version_setting($value) {
-$value = trim(wpbu_unslash_scalar($value, '0'));
-$value = preg_replace('/(?!^-)[^0-9.]/', '', $value);
-
-if (!preg_match('/^-?\d+$|^\d+(?:\.\d+)+$/', $value)) return '0';
-
-
-return $value;
+return wpbu_parse_version_setting($value) ?? '0';
 }
 
 function wpbu_sanitize_bool_string($value, $default = 'false') {
@@ -178,10 +180,13 @@ $value = sanitize_text_field(wpbu_unslash_scalar($value, 'top'));
 return in_array($value, array('top', 'bottom', 'corner'), true) ? $value : 'top';
 }
 
-function wpbu_sanitize_number_string($value, $default, $min, $max) {
-$value = (int) wpbu_unslash_scalar($value, $default);
-
-return (string) max($min, min($max, $value));
+function wpbu_parse_reminder_hours($value) {
+if (!is_int($value) && !is_string($value)) return null;
+$value = trim((string) $value, " \t\r\n");
+if (!preg_match('/\A[0-9]+\z/', $value)) return null;
+$hours = ltrim($value, '0');
+if (strlen($hours)>4) return null;
+return $hours==='' ? '0' : $hours;
 }
 
 function wpbu_sanitize_language_setting($value) {
@@ -286,6 +291,34 @@ if ($override) $output[$key] = $override;
 return empty($output) ? '' : wp_json_encode($output, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
+// Check the complete submitted document before the legacy-compatible normaliser filters any fields.
+function wpbu_validate_text_overrides($value) {
+if (is_string($value) && trim($value, " \t\r\n")==='') return null;
+$decoded = is_string($value) ? json_decode($value) : null;
+if (!is_object($decoded)) return new WP_Error('format', __('Enter a JSON object for the text overrides, or clear the field to remove them.', 'wp-browser-update'));
+
+// Silk and the catch-all browser can receive custom text without a configurable threshold.
+$browsers = implode('|', array_merge(wpbu_browser_keys(), array('silk', 'x')));
+$locale = '[a-z]{2}(?:-[a-z0-9]{2,3})?';
+$allowed = '/\Atext(?:_(?:in_)?'.$locale.'|_for_(?:'.$browsers.')(?:_in_'.$locale.')?)?\z/';
+$fields = wpbu_text_fields();
+foreach ($decoded as $key => $text) {
+if (!preg_match($allowed, $key)) return wpbu_unknown_text_key($key);
+if (is_string($text)) continue;
+if (!is_object($text)) return new WP_Error('type', __('Use a text string or an object of text fields for each override.', 'wp-browser-update'));
+foreach ($text as $field => $raw) {
+if (!in_array($field, $fields, true)) return wpbu_unknown_text_key($field);
+if (!is_string($raw)) return new WP_Error('type', __('Enter a text string for each field in the text overrides.', 'wp-browser-update'));
+}
+}
+return null;
+}
+
+function wpbu_unknown_text_key($key) {
+/* translators: %s: Unrecognised JSON key in the text overrides. */
+return new WP_Error('key', sprintf(__('Unknown text override key “%s”. Check its spelling.', 'wp-browser-update'), $key));
+}
+
 function wpbu_migrate_legacy_options() {
 $options = wpbu_default_options();
 
@@ -306,30 +339,71 @@ return wpbu_sanitize_options($options);
 }
 
 function wpbu_sanitize_options($value) {
+return wpbu_normalize_options($value, null);
+}
+
+function wpbu_normalize_options($value, $previous) {
 $defaults = wpbu_default_options();
 $value = is_array($value) ? $value : array();
 $output = $defaults;
 
-foreach (wpbu_browser_keys() as $key) {
-$output['required'][$key] = wpbu_sanitize_version_setting($value['required'][$key] ?? $defaults['required'][$key]);
+$required = array_key_exists('required', $value) ? $value['required'] : array();
+if (!is_array($required)) {
+if ($previous!==null) add_settings_error(WPBU_OPTIONS_NAME, 'wpbu_required', esc_html__('Invalid browser version settings. Review the minimum version for each browser and save again.', 'wp-browser-update'));
+$required = array();
+}
+foreach (wpbu_browser_configs() as $key => $browser) {
+$present = array_key_exists($key, $required);
+$version = $present ? wpbu_parse_version_setting($required[$key]) : null;
+if ($version===null) {
+$version = wpbu_sanitize_version_setting($previous['required'][$key] ?? '0');
+if ($present && $previous!==null) {
+/* translators: 1: Browser name. 2: Retained threshold, or 0 for automatic detection. */
+add_settings_error(WPBU_OPTIONS_NAME, 'wpbu_required_'.$key, sprintf(esc_html__('Invalid minimum version for %1$s. The setting is %2$s. Enter 0 for automatic detection, a version such as 120 or 17.4.1, or an offset such as -2.', 'wp-browser-update'), esc_html($browser['name']), esc_html($version)));
+}
+}
+$output['required'][$key] = $version;
 }
 
-$output['behaviour']['reminder'] = wpbu_sanitize_number_string($value['behaviour']['reminder'] ?? $defaults['behaviour']['reminder'], $defaults['behaviour']['reminder'], 0, 9999);
-$output['behaviour']['reminderClosed'] = wpbu_sanitize_number_string($value['behaviour']['reminderClosed'] ?? $defaults['behaviour']['reminderClosed'], $defaults['behaviour']['reminderClosed'], 0, 9999);
-$output['behaviour']['style'] = wpbu_sanitize_style_setting($value['behaviour']['style'] ?? $defaults['behaviour']['style']);
+$behaviour = is_array($value['behaviour'] ?? null) ? $value['behaviour'] : array();
+foreach (array('reminder', 'reminderClosed') as $key) {
+$present = array_key_exists($key, $behaviour);
+$hours = $present ? wpbu_parse_reminder_hours($behaviour[$key]) : null;
+if ($hours===null) {
+$hours = wpbu_parse_reminder_hours($previous['behaviour'][$key] ?? null) ?? $defaults['behaviour'][$key];
+if ($present && $previous!==null) {
+$label = wpbu_behaviour_field_configs()[$key]['label'];
+/* translators: 1: Reminder interval field label. 2: Retained number of hours. */
+add_settings_error(WPBU_OPTIONS_NAME, 'wpbu_behaviour_'.$key, sprintf(esc_html__('%1$s must be a whole number from 0 to 9999. The setting is %2$s hours.', 'wp-browser-update'), esc_html($label), esc_html($hours)));
+}
+}
+$output['behaviour'][$key] = $hours;
+}
+$output['behaviour']['style'] = wpbu_sanitize_style_setting($behaviour['style'] ?? $defaults['behaviour']['style']);
 
 foreach (array('test', 'newwindow', 'shift_page_down', 'notify_esr', 'insecure', 'unsupported', 'mobile', 'noclose', 'no_permanent_hide') as $key) {
-$output['behaviour'][$key] = wpbu_sanitize_bool_string($value['behaviour'][$key] ?? $defaults['behaviour'][$key], $defaults['behaviour'][$key]);
+$output['behaviour'][$key] = wpbu_sanitize_bool_string($behaviour[$key] ?? $defaults['behaviour'][$key], $defaults['behaviour'][$key]);
 }
-$output['behaviour']['container'] = wpbu_sanitize_container_selector($value['behaviour']['container'] ?? '');
+$output['behaviour']['container'] = wpbu_sanitize_container_selector($behaviour['container'] ?? '');
 
 foreach (array('url', 'url_permanent_hide', 'burl') as $key) {
 $output['links'][$key] = wpbu_sanitize_url_setting($value['links'][$key] ?? '');
 }
 
 $output['language']['l'] = wpbu_sanitize_language_setting($value['language']['l'] ?? '');
-$output['text']['default'] = wpbu_sanitize_text_value($value['text']['default'] ?? array());
-$output['text']['overrides_json'] = wpbu_normalize_text_overrides($value['text']['overrides_json'] ?? '', wpbu_has_legacy_text_overrides($value['text'] ?? array()));
+$text = is_array($value['text'] ?? null) ? $value['text'] : array();
+$output['text']['default'] = wpbu_sanitize_text_value($text['default'] ?? array());
+$save_overrides = array_key_exists('overrides_json', $text);
+if ($previous!==null && $save_overrides) {
+$error = wpbu_validate_text_overrides($text['overrides_json']);
+if (is_wp_error($error)) {
+/* translators: %s: Explanation of the text override validation error. */
+add_settings_error(WPBU_OPTIONS_NAME, 'wpbu_text_overrides', sprintf(esc_html__('Text overrides were not updated. %s', 'wp-browser-update'), esc_html($error->get_error_message())));
+$save_overrides = false;
+}
+}
+$source_text = $save_overrides ? $text : ($previous['text'] ?? array());
+$output['text']['overrides_json'] = wpbu_normalize_text_overrides($source_text['overrides_json'] ?? '', wpbu_has_legacy_text_overrides($source_text));
 $output['text']['overrides_format'] = WPBU_TEXT_OVERRIDES_FORMAT;
 
 $output['custom_css'] = wpbu_sanitize_custom_css($value['custom_css'] ?? '');
@@ -426,8 +500,17 @@ echo wpbu_get_custom_css();
 exit;
 }
 
+function wpbu_sanitize_settings_update($value) {
+$stored = get_option(WPBU_OPTIONS_NAME);
+if (!is_array($stored)) $stored = wpbu_migrate_legacy_options();
+foreach (array('required', 'behaviour', 'text') as $group) {
+if (!is_array($stored[$group] ?? null)) $stored[$group] = array();
+}
+return wpbu_normalize_options($value, wpbu_mark_legacy_text_format($stored));
+}
+
 function wpbu_register_settings() {
-register_setting('wp_browserupdate', WPBU_OPTIONS_NAME, 'wpbu_sanitize_options');
+register_setting('wp_browserupdate', WPBU_OPTIONS_NAME, 'wpbu_sanitize_settings_update');
 add_settings_section('wpbu_primary_browser_versions', __('Regular Browser Versions', 'wp-browser-update'), 'wpbu_render_primary_browser_versions_section', 'wp-browserupdate');
 foreach (wpbu_primary_browser_keys() as $key) {
 $browser = wpbu_browser_configs()[$key];
@@ -543,7 +626,7 @@ if ($field['type']==='select') {
 echo '<select id="'.esc_attr($field_id).'" name="'.esc_attr($name).'">';
 foreach ($field['options'] as $value => $label) echo '<option value="'.esc_attr($value).'"'.selected($behaviour['style'], $value, false).'>'.esc_html($label).'</option>';
 echo '</select>';
-} elseif ($field['type']==='number') echo '<input type="number" class="small-text" min="0" max="9999" id="'.esc_attr($field_id).'" name="'.esc_attr($name).'" value="'.esc_attr($behaviour[$key]).'" />';
+} elseif ($field['type']==='number') echo '<input type="number" class="small-text" min="0" max="9999" step="1" required id="'.esc_attr($field_id).'" name="'.esc_attr($name).'" value="'.esc_attr($behaviour[$key]).'" />';
 elseif ($field['type']==='text') echo '<input type="text" class="regular-text code" id="'.esc_attr($field_id).'" name="'.esc_attr($name).'" value="'.esc_attr($behaviour[$key]).'" placeholder="body" />';
 else wpbu_render_yes_no_select($field_id, $name, $behaviour[$key]);
 if (!empty($field['description'])) echo '<p class="description">'.esc_html($field['description']).'</p>';
