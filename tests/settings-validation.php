@@ -2,12 +2,7 @@
 
 // php tests/settings-validation.php /path/to/disposable/wordpress
 if (PHP_SAPI !== 'cli' || !isset($argv) || count($argv) !== 2) exit(1);
-$_SERVER['HTTP_HOST'] = 'localhost';
-require $argv[1].'/wp-load.php';
-if (!defined('WPBU_DISPOSABLE_TEST_SITE') || WPBU_DISPOSABLE_TEST_SITE !== true) {
-    throw new RuntimeException('A disposable WordPress installation is required.');
-}
-require_once $argv[1].'/wp-admin/includes/admin.php';
+require __DIR__.'/bootstrap.php';
 require_once dirname(__DIR__).'/wp-browser-update/trunk/WP-BrowserUpdate.php';
 
 function expect_setting($expected, $actual, $message)
@@ -113,4 +108,4 @@ delete_option(WPBU_OPTIONS_NAME);
 update_option('wp_browserupdate_js', '36 true true top true true true true');
 expect_setting(36, wpbu_get_buoop_config()['reminder'], 'Legacy interval lost in migration');
 expect_setting(array(), get_settings_errors(WPBU_OPTIONS_NAME), 'Migration produced a notice');
-echo 'Settings validation passed on PHP '.PHP_VERSION.".\n";
+wpbu_test_passed('Settings validation');

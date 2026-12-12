@@ -2,12 +2,7 @@
 
 // php tests/browser-thresholds.php /path/to/disposable/wordpress
 if (PHP_SAPI !== 'cli' || !isset($argv) || count($argv) !== 2) exit(1);
-$_SERVER['HTTP_HOST'] = 'localhost';
-require $argv[1].'/wp-load.php';
-if (!defined('WPBU_DISPOSABLE_TEST_SITE') || WPBU_DISPOSABLE_TEST_SITE !== true) {
-    throw new RuntimeException('A disposable WordPress installation is required.');
-}
-require_once $argv[1].'/wp-admin/includes/admin.php';
+require __DIR__.'/bootstrap.php';
 require_once dirname(__DIR__).'/wp-browser-update/trunk/WP-BrowserUpdate.php';
 wpbu_register_settings();
 
@@ -76,4 +71,4 @@ $required = wpbu_get_options()['required'];
 expect_threshold('0', $required['c'], 'Invalid legacy threshold must use automatic detection');
 expect_threshold('17.4.1', $required['s'], 'Valid legacy threshold changed');
 expect_threshold(array(), threshold_errors(), 'Read, migration or valid save emitted a settings error');
-echo 'Browser thresholds passed on PHP '.PHP_VERSION.".\n";
+wpbu_test_passed('Browser thresholds');

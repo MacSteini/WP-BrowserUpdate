@@ -8,13 +8,7 @@ if (PHP_SAPI !== 'cli' || !isset($argv) || count($argv) !== 3 || !in_array($argv
     exit(1);
 }
 
-$_SERVER['HTTP_HOST'] = 'localhost';
-require $argv[1].'/wp-load.php';
-if (!defined('WPBU_DISPOSABLE_TEST_SITE') || WPBU_DISPOSABLE_TEST_SITE !== true) {
-    throw new RuntimeException('A disposable WordPress installation is required.');
-}
-
-require_once $argv[1].'/wp-admin/includes/admin.php';
+require __DIR__.'/bootstrap.php';
 require_once dirname(__DIR__).'/wp-browser-update/trunk/WP-BrowserUpdate.php';
 wp_set_current_user(1);
 wpbu_register_settings();
@@ -28,9 +22,11 @@ function expect_hint_result($condition, $message)
 
 if ($argv[2] === 'save') {
     $settings = wpbu_get_options();
+    expect_hint_result($settings['required']['s'] !== '17.4.1', 'Use a fresh database for the version hint tests');
     $settings['required']['s'] = '17.4.1';
-    update_option(WPBU_OPTIONS_NAME, $settings);
+    expect_hint_result(update_option(WPBU_OPTIONS_NAME, $settings), 'Threshold was not updated');
     expect_hint_result(get_option(WPBU_OPTIONS_NAME)['required']['s'] === '17.4.1', 'Threshold save failed');
+    wpbu_test_passed('Version hints (save)');
     exit(0);
 }
 
@@ -92,4 +88,4 @@ foreach (array('19.2' => '19.2', 'Version number not found.' => '', 'Stable rele
     set_transient($key, $cached, HOUR_IN_SECONDS);
     expect_hint_result(wpbu_getversion_cached($url, $xpath, $regex) === $expected && $requests === $before, 'Invalid cached result');
 }
-echo 'Version hints passed on PHP '.PHP_VERSION.' ('.$argv[2].").\n";
+wpbu_test_passed('Version hints ('.$argv[2].')');
