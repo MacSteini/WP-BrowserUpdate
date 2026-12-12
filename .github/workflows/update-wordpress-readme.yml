@@ -14,7 +14,6 @@ on:
       stable_tag:
         description: "Existing WordPress.org stable tag directory to update"
         required: true
-        default: "6.0.1"
         type: string
       confirm_update:
         description: "Type CONFIRM_README_METADATA to allow this update"
@@ -40,7 +39,7 @@ jobs:
             echo "Invalid dry_run value. Use true or false."
             exit 1
           fi
-          if ! printf '%s' "${{ github.event.inputs.stable_tag }}" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+          if ! printf '%s' "${{ github.event.inputs.stable_tag }}" | grep -E '^[0-9]+\.[0-9]+(\.[0-9]+)?$' >/dev/null; then
             echo "Stable tag must be X.Y or X.Y.Z."
             exit 1
           fi
@@ -65,7 +64,7 @@ jobs:
           fi
           trunk_tested_up_to=$(awk -F': *' '/^Tested up to:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' wp-browser-update/trunk/readme.txt)
           tag_tested_up_to=$(awk -F': *' '/^Tested up to:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "wp-browser-update/tags/$STABLE_TAG/readme.txt")
-          if ! printf '%s' "$trunk_tested_up_to" | grep -Eq '^[0-9]+\.[0-9]+$'; then
+          if ! printf '%s' "$trunk_tested_up_to" | grep -E '^[0-9]+\.[0-9]+$' >/dev/null; then
             echo "Tested up to must be X.Y, got: $trunk_tested_up_to"
             exit 1
           fi
@@ -105,7 +104,7 @@ jobs:
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         run: |
           cd svn-wordpress
-          if ! svn status | grep -q '^M'; then
+          if ! svn status | grep '^M' >/dev/null; then
             echo "No readme metadata changes to commit."
             exit 0
           fi
