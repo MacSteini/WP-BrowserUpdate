@@ -10,9 +10,11 @@ const assets = path.join(__dirname, '../wp-browser-update/trunk/assets');
 const detector = 'update.min.js';
 const display = 'update.show.wpbu.min.js';
 const style = 'update.show.wpbu.css';
+const debug = 'update.test.wpbu.js';
 
 async function scenario(browser, options, check) {
-    const context = await browser.newContext();
+    const {expectedCloses = 0, userAgent, ...settings} = options;
+    const context = await browser.newContext({userAgent});
     const requests = new Set();
     const errors = [];
     let closes = 0;
@@ -21,7 +23,6 @@ async function scenario(browser, options, check) {
         await context.exposeBinding('countDismissal', () => { closes++; });
         await context.exposeBinding('countUpdate', () => { updates++; });
         await context.exposeBinding('reportViolation', (_, detail) => { errors.push(detail); });
-        const {expectedCloses = 0, ...settings} = options;
         const config = {test: true, dont_show_debuginfo: true, reminder: 12, reminderClosed: 168,
             domain: origin, jsshowurl: '/' + display, l: 'en', ...settings};
         await context.route('**/*', async route => {
@@ -42,7 +43,7 @@ async function scenario(browser, options, check) {
                     'document.addEventListener("securitypolicyviolation", e => reportViolation(e.violatedDirective));' +
                     'window.$buoop=' + JSON.stringify(config) + ';window.$buoop.onclose=() => countDismissal();window.$buoop.onclick=() => countUpdate();'});
             }
-            if ([style, display, detector].includes(name)) {
+            if ([style, display, detector, debug].includes(name)) {
                 return route.fulfill({contentType: name === style ? 'text/css' : 'text/javascript', body: await fs.readFile(path.join(assets, name))});
             }
             return route.fulfill({contentType: 'text/plain', status: name === 'done' ? 200 : 404, body: name});
@@ -55,6 +56,7 @@ async function scenario(browser, options, check) {
         assert.equal(closes, expectedCloses, 'Dismissal callbacks');
         assert.equal(updates, 0, 'Dismissal activated the update action');
         for (const asset of [style, detector, display]) assert.ok(requests.has(origin + '/' + asset), asset);
+        if (settings.dont_show_debuginfo === false) assert.ok(requests.has(origin + '/' + debug), debug);
         assert.deepEqual(errors, []);
     } finally {
         await context.close();
@@ -68,6 +70,26 @@ async function cookieHours(context, hours) {
 }
 
 async function run(browser) {
+    await scenario(browser, {
+        test: false, required: {c: 152}, insecure: false, unsupported: false, expectedCloses: 1,
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36'
+    }, async (page, context) => {
+        await page.getByRole('button', {name: 'Ignore', exact: true}).click();
+        await cookieHours(context, 168);
+        await page.reload();
+        assert.equal(await page.evaluate(() => window._buorgres.notified), true);
+        assert.equal(await page.locator('#buorg').count(), 0, 'Cookie did not suppress the notice');
+        await context.clearCookies();
+        await page.reload();
+        await page.locator('#buorg').waitFor();
+    });
+    await scenario(browser, {dont_show_debuginfo: false}, async page => {
+        await page.locator('#buorg .buorg-test').waitFor();
+    });
+    await scenario(browser, {no_permanent_hide: true, expectedCloses: 1}, async page => {
+        await page.getByRole('button', {name: 'Ignore', exact: true}).click();
+        assert.equal(await page.locator('#buorg').isVisible(), false);
+    });
     for (const noclose of [false, true]) {
         for (const no_permanent_hide of [false, true]) {
             for (const reminderClosed of [0, 168]) {
@@ -86,6 +108,12 @@ async function run(browser) {
             await cookieHours(context, hours);
             assert.equal(await page.locator('#buorg.buorg-confirmation').count(), Number(hours > 24));
             assert.equal(await page.locator('#buorg.buorg-hidden').count(), Number(hours <= 24));
+            if (hours === 168) {
+                const status = page.getByRole('status');
+                assert.ok(await status.isVisible());
+                assert.match(await status.innerText(), /\b7 days\b/);
+                await page.locator('#buorg').waitFor({state: 'hidden', timeout: 12000});
+            }
         });
     }
     for (const key of ['Enter', 'Space']) {
