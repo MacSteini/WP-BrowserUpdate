@@ -108,7 +108,7 @@ jobs:
           done
       - name: Install Playwright and matching Chromium
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.66.0
+          npm install --prefix . --no-save --no-package-lock --ignore-scripts playwright-core@1.66.0
           node_modules/.bin/playwright-core install --with-deps --only-shell chromium
       - name: Test visitor notices
         run: node tests/dismissal.cjs

@@ -68,6 +68,7 @@ The active development package lives in `wp-browser-update/trunk/`. Released Wor
 ```text
 wp-browser-update/trunk/ - current plugin package
 wp-browser-update/tags/ - released WordPress snapshots
+tests/ - WordPress and Chromium regression tests
 site/ - static project page
 README.md - GitHub-facing project overview
 LICENSE - project license
@@ -102,17 +103,33 @@ php -l wp-browser-update/trunk/uninstall.php
 node --check wp-browser-update/trunk/assets/update.test.wpbu.js
 ```
 
-Run the regression tests from a disposable checkout. For the settings tests, use a disposable WordPress database, leave the plugin inactive, and define `WPBU_DISPOSABLE_TEST_SITE` as `true` in its `wp-config.php`. Run the save step first, then use PHP interpreters with and without the DOM extension against the same installation.
+### Regression tests
+
+The [regression workflow](.github/workflows/regression-tests.yml) runs on pull requests and pushes to `main` with WordPress 6.0 on PHP 7.4 and WordPress 7.2 on PHP 8.6. The weekly and manual runs also test WordPress 7.2 on PHP 7.4 and 8.0–8.5. Each run checks the settings upgrade once on PHP 8.6 and runs Chromium once. The workflow uses temporary MariaDB databases and needs no SVN credentials.
+
+Run the following commands from the root of a disposable clone. Release source archives exclude the tests. The PHP tests **overwrite settings**. Prepare four fresh WordPress installations with separate disposable databases, an administrator with ID 1 and WP BrowserUpdate inactive. Define `WPBU_DISPOSABLE_TEST_SITE` as `true` in each `wp-config.php`. Replace the example paths below with your own.
 
 ```sh
-php tests/browser-thresholds.php /path/to/wordpress
-php tests/settings-validation.php /path/to/wordpress
-php tests/version-hints.php /path/to/wordpress save
-php tests/version-hints.php /path/to/wordpress dom
-/path/to/php-without-dom tests/version-hints.php /path/to/wordpress no-dom
+php tests/browser-thresholds.php /path/to/thresholds
+php tests/settings-validation.php /path/to/settings
+php tests/version-hints.php /path/to/hints save
+php tests/version-hints.php /path/to/hints dom
+/path/to/php-without-dom tests/version-hints.php /path/to/hints no-dom
+php tests/upgrade.php /path/to/upgrade seed
+php tests/upgrade.php /path/to/upgrade verify
 ```
 
-For the visitor notice tests, make `playwright-core` available to Node in the test checkout and set `CHROME_PATH` to the matching Chrome executable. Run `node tests/dismissal.cjs` to check keyboard actions, dismissal cookies and local assets under a Content Security Policy.
+Keep the same database for all three hint commands and another for both upgrade commands. The upgrade test saves settings with the 6.0.4 snapshot, then reads and updates them with trunk. If a step fails, check its output and run `php -m` with each interpreter to confirm the DOM and database extensions. Restart the affected sequence with a fresh database.
+
+For visitor notices, use Node.js 22 and npm. These tests check keyboard actions, dismissal and return visits, cookies and local assets under a Content Security Policy.
+
+```sh
+npm install --prefix . --no-save --no-package-lock --ignore-scripts playwright-core@1.66.0
+node_modules/.bin/playwright-core install --only-shell chromium
+node tests/dismissal.cjs
+```
+
+If Chromium fails to start, check the browser installation and any `CHROME_PATH` override. Leave it unset to use Playwright’s matching Chromium. On Linux, the workflow adds `--with-deps` to install system libraries.
 
 ## Changelog
 
