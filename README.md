@@ -105,7 +105,7 @@ node --check wp-browser-update/trunk/assets/update.test.wpbu.js
 
 ### Regression tests
 
-The [regression workflow](.github/workflows/regression-tests.yml) runs on pull requests and pushes to `main` with WordPress 6.0 on PHP 7.4 and WordPress 7.2 on PHP 8.6. The weekly and manual runs also test WordPress 7.2 on PHP 7.4 and 8.0–8.5. Each run checks the settings upgrade once on PHP 8.6 and runs Chromium once. The workflow uses temporary MariaDB databases and needs no SVN credentials.
+The [regression workflow](.github/workflows/regression-tests.yml) runs on pull requests and pushes to `main` with WordPress 6.0 on PHP 7.4 and WordPress 7.2 on PHP 8.6. Weekly and manual runs also test WordPress 7.2 on PHP 7.4 and every PHP series from 8.0 to 8.5. Each run checks the settings upgrade once on PHP 8.6 and runs Chromium once. The workflow uses temporary MariaDB databases and needs no SVN credentials.
 
 Run the following commands from the root of a disposable clone. Release source archives exclude the tests. The PHP tests **overwrite settings**. Prepare four fresh WordPress installations with separate disposable databases, an administrator with ID 1 and WP BrowserUpdate inactive. Define `WPBU_DISPOSABLE_TEST_SITE` as `true` in each `wp-config.php`. Replace the example paths below with your own.
 
