@@ -30,21 +30,24 @@ jobs:
 
     steps:
       - name: Validate request
+        env:
+          STABLE_TAG: ${{ inputs.stable_tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIRM_UPDATE: ${{ inputs.confirm_update }}
         run: |
-          if [ "${{ github.event.inputs.confirm_update }}" != "CONFIRM_README_METADATA" ]; then
+          if [ "$CONFIRM_UPDATE" != "CONFIRM_README_METADATA" ]; then
             echo "Invalid confirmation phrase. Aborting readme metadata update."
             exit 1
           fi
-          if [ "${{ github.event.inputs.dry_run }}" != "true" ] && [ "${{ github.event.inputs.dry_run }}" != "false" ]; then
+          if [ "$DRY_RUN" != "true" ] && [ "$DRY_RUN" != "false" ]; then
             echo "Invalid dry_run value. Use true or false."
             exit 1
           fi
-          if ! printf '%s' "${{ github.event.inputs.stable_tag }}" | grep -E '^[0-9]+\.[0-9]+(\.[0-9]+)?$' >/dev/null; then
+          if [[ ! "$STABLE_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
             echo "Stable tag must be X.Y or X.Y.Z."
             exit 1
           fi
-          echo "DRY_RUN=${{ github.event.inputs.dry_run }}" >> "$GITHUB_ENV"
-          echo "STABLE_TAG=${{ github.event.inputs.stable_tag }}" >> "$GITHUB_ENV"
+          printf 'DRY_RUN=%s\nSTABLE_TAG=%s\n' "$DRY_RUN" "$STABLE_TAG" >> "$GITHUB_ENV"
 
       - name: Checkout repository
         uses: actions/checkout@v6
