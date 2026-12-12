@@ -1,0 +1,114 @@
+name: Regression tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  wordpress:
+    name: WordPress ${{ matrix.wordpress }} / PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        wordpress: ['7.2']
+        php: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["7.4","8.0","8.1","8.2","8.3","8.4","8.5","8.6"]' || '["8.6"]') }}
+        include:
+          - wordpress: '6.0'
+            php: '7.4'
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: disposable
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, dom
+          tools: wp-cli:3.0.1
+          coverage: none
+      - name: Verify PHP and check syntax
+        run: |
+          test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = "${{ matrix.php }}"
+          for file in wp-browser-update/trunk/*.php tests/*.php; do
+            php -l "$file"
+          done
+      - name: Install isolated WordPress sites
+        env:
+          DB_HOST: 127.0.0.1:${{ job.services.db.ports['3306'] }}
+          WP_VERSION: ${{ matrix.wordpress }}
+        run: |
+          core="$RUNNER_TEMP/wordpress"
+          wp core download --path="$core" --version="$WP_VERSION" --locale=en_US
+          test "$(wp core version --path="$core")" = "$WP_VERSION"
+          suites=(thresholds settings hints)
+          if [[ "${{ matrix.php }}" == 8.6 ]]; then suites+=(upgrade); fi
+          for suite in "${suites[@]}"; do
+            site="$RUNNER_TEMP/$suite"
+            cp -R "$core" "$site"
+            wp config create --path="$site" --dbhost="$DB_HOST" --dbname="wpbu_$suite" \
+              --dbuser=root --dbpass=disposable --skip-check --skip-salts --extra-php <<'PHP'
+          define('WPBU_DISPOSABLE_TEST_SITE', true);
+          define('DISABLE_WP_CRON', true);
+          define('WP_HTTP_BLOCK_EXTERNAL', true);
+          PHP
+            wp db create --path="$site"
+            wp core install --path="$site" --url=http://localhost --title=Regression \
+              --admin_user=tester --admin_email=tester@example.test --admin_password=disposable --skip-email
+          done
+      - name: Browser thresholds and settings validation
+        run: |
+          php tests/browser-thresholds.php "$RUNNER_TEMP/thresholds"
+          php tests/settings-validation.php "$RUNNER_TEMP/settings"
+      - name: Upgrade settings from 6.0.4
+        if: matrix.php == '8.6'
+        run: |
+          php tests/upgrade.php "$RUNNER_TEMP/upgrade" seed
+          php tests/upgrade.php "$RUNNER_TEMP/upgrade" verify
+      - name: Save and reload version hints with and without DOM
+        run: |
+          php tests/version-hints.php "$RUNNER_TEMP/hints" save
+          php tests/version-hints.php "$RUNNER_TEMP/hints" dom
+          sudo phpdismod -v "${{ matrix.php }}" -s cli dom xmlreader xsl
+          php tests/version-hints.php "$RUNNER_TEMP/hints" no-dom
+
+  browser:
+    name: Chromium visitor notices
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Check JavaScript syntax
+        run: |
+          for file in wp-browser-update/trunk/assets/*.js tests/*.cjs; do
+            node --check "$file"
+          done
+      - name: Install Playwright and matching Chromium
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.66.0
+          node_modules/.bin/playwright-core install --with-deps --only-shell chromium
+      - name: Test visitor notices
+        run: node tests/dismissal.cjs
