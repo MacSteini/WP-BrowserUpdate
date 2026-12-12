@@ -1,7 +1,7 @@
 <?php
 
 // Run seed and verify in separate processes against the same disposable database.
-if (PHP_SAPI !== 'cli' || count($argv) !== 3 || !in_array($argv[2], array('seed', 'verify'), true)) exit(1);
+if (PHP_SAPI !== 'cli' || !isset($argv) || count($argv) !== 3 || !in_array($argv[2], array('seed', 'verify'), true)) exit(1);
 require __DIR__.'/bootstrap.php';
 $seed = $argv[2] === 'seed';
 $source = $seed ? 'tags/6.0.4' : 'trunk';

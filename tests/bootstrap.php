@@ -1,7 +1,7 @@
 <?php
 
 // WordPress can terminate the process before the assertions, even with exit code 0.
-if (PHP_SAPI !== 'cli') exit(1);
+if (PHP_SAPI !== 'cli' || !isset($argv[1])) exit(1);
 register_shutdown_function(function () {
     if (!defined('WPBU_TEST_COMPLETE')) {
         fwrite(STDERR, "Test ended before the final assertion.\n");
